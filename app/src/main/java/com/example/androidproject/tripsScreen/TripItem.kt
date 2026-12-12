@@ -8,6 +8,7 @@ data class TripItem(
     val title: String,
     val price: String,
     val description: String,
+    val fullDescription: String = description,
     @DrawableRes val imageRes: Int
 )
 
@@ -16,14 +17,16 @@ val defaultTrips = listOf(
         id = 1,
         title = "Barcelona, 3 nights",
         price = "300 EUR",
-        description = "Spain's largest port and second largest city, it is the country's principal industrial and commercial centre, as well as a major cultural and educational centre. It is said to have been founded in the 3rd century bc by the Carthaginians or the Phoenicians, and it was later ruled by the Romans and Visigoths.",
+        description = "Barcelona has many venues for live music and theatre, including the world-renowned Gran Teatre del Liceu opera",
+        fullDescription = "Barcelona has many venues for live music and theatre, including the world-renowned Gran Teatre del Liceu opera house, the Teatre Nacional de Catalunya, the Teatre Lliure and the Palau de la Música Catalana concert hall. Barcelona also is home to the Barcelona and Catalonia National Symphonic Orchestra (Orquestra Simfònica de Barcelona i Nacional de Catalunya, usually known as OBC), the largest symphonic orchestra in Catalonia.",
         imageRes = R.drawable.img_barcelona
     ),
     TripItem(
         id = 2,
         title = "Maldive, 7 nights",
         price = "1050 EUR",
-        description = "The Maldives is an independent island country in the north-central Indian Ocean. The islands that make up the country extend more than 510 miles (820 km) from north to south and 80 miles (130 km) from east to west. The northernmost atoll is about 370 miles (600 km) south-southwest of the Indian mainland.",
+        description = "The first Maldivians did not leave any archaeological artifacts. Their buildings were probably built of wood, palm",
+        fullDescription = "The first Maldivians did not leave any archaeological artifacts. Their buildings were probably built of wood, palm fronds and other perishable materials, which would have quickly decayed in the salt and wind of the tropical climate. Moreover, chiefs or headmen did not reside in elaborate stone palaces, nor did their religion require the construction of large temples or compounds.",
         imageRes = R.drawable.img_maldives
     ),
     TripItem(
@@ -31,6 +34,7 @@ val defaultTrips = listOf(
         title = "Thailand, 10 nights",
         price = "890 EUR",
         description = "Thailand is a Southeast Asian country known for tropical beaches, opulent royal palaces, ancient ruins, and ornate temples displaying figures of Buddha.",
+        fullDescription = "Thailand is a Southeast Asian country known for tropical beaches, opulent royal palaces, ancient ruins, and ornate temples displaying figures of Buddha. In Bangkok, an ultramodern cityscape rises next to quiet canalside communities and the iconic temples of Wat Arun, Wat Pho and the Emerald Buddha Temple (Wat Phra Kaew).",
         imageRes = R.drawable.img_thailand
     )
 )

@@ -1,8 +1,13 @@
 package com.example.androidproject.tripsScreen
 
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,9 +20,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -35,20 +44,74 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.androidproject.ui.theme.AndroidProjectTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TripsScreen(
     viewModel: TripsViewModel,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    onOpenChat: () -> Unit
 ) {
+    val context = LocalContext.current
+    val currentSelected = viewModel.selectedEntry
+
+    // If an offer is tapped, show the Offer Details screen
+    if (currentSelected != null) {
+        BackHandler {
+            viewModel.closeDetails()
+        }
+        OfferDetailsScreen(
+            entry = currentSelected,
+            isFavorite = viewModel.isFavorite(currentSelected),
+            displayCount = viewModel.getDisplayCount(currentSelected),
+            onBack = { viewModel.closeDetails() },
+            onToggleFavorite = {
+                val added = viewModel.toggleFavorite(currentSelected)
+                val msg = if (added) "Added to favorites" else "Removed from favorites"
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            },
+            onOpenChat = onOpenChat
+        )
+        return
+    }
+
     var topMenuExpanded by remember { mutableStateOf(false) }
+    var showSignOutDialog by remember { mutableStateOf(false) }
+
+    if (showSignOutDialog) {
+        AlertDialog(
+            onDismissRequest = { showSignOutDialog = false },
+            title = { Text(text = "Confirmation") },
+            text = { Text(text = "Please confirm log out intention ?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showSignOutDialog = false
+                        onSignOut()
+                    }
+                ) {
+                    Text("Confirm")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showSignOutDialog = false }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
     Scaffold(
         containerColor = Color(0xFFFEF7FF),
@@ -56,7 +119,7 @@ fun TripsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Android Lab",
+                        text = "Offers list",
                         fontSize = 20.sp,
                         color = Color(0xFF1C1B1F)
                     )
@@ -65,7 +128,7 @@ fun TripsScreen(
                     containerColor = Color(0xFFF3EDF7)
                 ),
                 actions = {
-                    TextButton(onClick = onSignOut) {
+                    TextButton(onClick = { showSignOutDialog = true }) {
                         Text(
                             text = "SIGN OUT",
                             color = Color(0xFF1C1B1F),
@@ -87,6 +150,22 @@ fun TripsScreen(
                                 onClick = {
                                     viewModel.resetList()
                                     topMenuExpanded = false
+                                    Toast.makeText(context, "List has been reset!", Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Clear favorites") },
+                                onClick = {
+                                    viewModel.clearFavorites()
+                                    topMenuExpanded = false
+                                    Toast.makeText(context, "Favorites cleared!", Toast.LENGTH_SHORT).show()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Chat with us!") },
+                                onClick = {
+                                    topMenuExpanded = false
+                                    onOpenChat()
                                 }
                             )
                         }
@@ -110,6 +189,7 @@ fun TripsScreen(
             ) { entry ->
                 TripCard(
                     trip = entry.trip,
+                    onClick = { viewModel.openDetails(entry) },
                     onAdd = { viewModel.addTrip(entry) },
                     onRemove = { viewModel.removeTrip(entry) }
                 )
@@ -120,52 +200,201 @@ fun TripsScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TripCard(
-    trip: TripItem,
-    onAdd: () -> Unit,
-    onRemove: () -> Unit
+private fun OfferDetailsScreen(
+    entry: TripListEntry,
+    isFavorite: Boolean,
+    displayCount: Int,
+    onBack: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onOpenChat: () -> Unit
 ) {
-    var itemMenuExpanded by remember { mutableStateOf(false) }
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+    Scaffold(
+        containerColor = Color(0xFFFEF7FF),
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "<  ",
+                            fontSize = 20.sp,
+                            color = Color(0xFF1C1B1F),
+                            modifier = Modifier.clickable { onBack() }
+                        )
+                        Text(
+                            text = "Offer details",
+                            fontSize = 20.sp,
+                            color = Color(0xFF1C1B1F)
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color(0xFFF3EDF7)
+                ),
+                actions = {
+                    TextButton(onClick = onToggleFavorite) {
+                        Text(
+                            text = if (isFavorite) "REMOVE FROM FAVORITES" else "ADD TO FAVORITES",
+                            color = Color(0xFF1C1B1F),
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .verticalScroll(rememberScrollState())
         ) {
             Text(
-                text = trip.title,
-                fontSize = 24.sp,
+                text = entry.trip.title,
+                fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF2B2930)
             )
 
-            Box {
-                IconButton(onClick = { itemMenuExpanded = true }) {
-                    MoreVertIcon()
-                }
-                DropdownMenu(
-                    expanded = itemMenuExpanded,
-                    onDismissRequest = { itemMenuExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Add item") },
-                        onClick = {
-                            itemMenuExpanded = false
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(165.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = entry.trip.imageRes),
+                    contentDescription = entry.trip.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f))
+                            )
+                        )
+                )
+
+                Text(
+                    text = entry.trip.price,
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = entry.trip.fullDescription,
+                fontSize = 16.sp,
+                lineHeight = 22.sp,
+                color = Color(0xFF2B2930)
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text(
+                text = "Details page displayed: $displayCount times",
+                fontSize = 15.sp,
+                color = Color(0xFF2B2930)
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TripCard(
+    trip: TripItem,
+    onClick: () -> Unit,
+    onAdd: () -> Unit,
+    onRemove: () -> Unit
+) {
+    var showContextDialog by remember { mutableStateOf(false) }
+
+    if (showContextDialog) {
+        Dialog(onDismissRequest = { showContextDialog = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.White)
+            ) {
+                Text(
+                    text = trip.title,
+                    color = Color(0xFF33B5E5),
+                    fontSize = 20.sp,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)
+                )
+
+                HorizontalDivider(
+                    thickness = 2.dp,
+                    color = Color(0xFF33B5E5)
+                )
+
+                Text(
+                    text = "Add offer",
+                    fontSize = 16.sp,
+                    color = Color(0xFF1C1B1F),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            showContextDialog = false
                             onAdd()
                         }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Remove item") },
-                        onClick = {
-                            itemMenuExpanded = false
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                )
+
+                HorizontalDivider(
+                    thickness = 1.dp,
+                    color = Color(0xFFE0E0E0)
+                )
+
+                Text(
+                    text = "Remove offer",
+                    fontSize = 16.sp,
+                    color = Color(0xFF1C1B1F),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            showContextDialog = false
                             onRemove()
                         }
-                    )
-                }
+                        .padding(horizontal = 20.dp, vertical = 16.dp)
+                )
             }
         }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = { showContextDialog = true }
+            )
+    ) {
+        Text(
+            text = trip.title,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF2B2930)
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
 
         Box(
             modifier = Modifier
@@ -215,7 +444,7 @@ private fun TripCard(
 }
 
 @Composable
-private fun MoreVertIcon(tint: Color = Color(0xFF2B2930)) {
+fun MoreVertIcon(tint: Color = Color(0xFF2B2930)) {
     Canvas(modifier = Modifier.size(24.dp)) {
         val radius = 2.dp.toPx()
         val centerX = size.width / 2f
@@ -228,9 +457,15 @@ private fun MoreVertIcon(tint: Color = Color(0xFF2B2930)) {
     }
 }
 
-@Preview(showBackground = true)
-@Composable
-private fun TripsScreenPreview() {
-    val previewViewModel = remember { TripsViewModel() }
-    TripsScreen(viewModel = previewViewModel, onSignOut = {})
-}
+//@Preview(showBackground = true)
+//@Composable
+//fun TripsScreenPreview() {
+//    val context = androidx.compose.ui.platform.LocalContext.current
+//    AndroidProjectTheme {
+//        TripsScreen(
+//            viewModel = TripsViewModel(context.applicationContext as android.app.Application),
+//            onSignOut = {},
+//            onOpenChat = {}
+//        )
+//    }
+//}
